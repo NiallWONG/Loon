@@ -1,13 +1,11 @@
-#!name=芒果TV去广告
-#!desc=详情看芒果TV「我的」页面最下面「去广告设置」
+#!name=芒果TV去广告（合并版）
+#!desc=Yu9191 脚本层（带开关，已扩展接管 hb-boom 挂件与 mobile-thor 周边位）+ 可莉规则层与 Rewrite 层。可莉与 Yu9191 撞车的脚本项已剔除，避免同 URL 双脚本只生效一条。
 #!openUrl=https://apps.apple.com/app/id629774477
-#!author=Yu9191[https://github.com/Yu9191]
+#!author=Yu9191, 可莉🅥, RuCu6
 #!tag=去广告
 #!system=ios
-#!loon_version=3.5.1(978)
-#!homepage=https://github.com/Yu9191/MgtvAd
-#!icon=https://raw.githubusercontent.com/ios151/Surge-icon/main/icons/%E8%8A%92%E6%9E%9CTV.png
-#!date=2026-11-29 00:00:00
+#!loon_version=3.5.1(998)
+#!date=2026-12-03
 
 [Argument]
 BOOT = switch,true,tag=[广告] 开屏广告
@@ -44,6 +42,25 @@ DOMAIN, v2.reachmax.cn, REJECT
 DOMAIN, pmg.in-neo.cn, REJECT
 DOMAIN, p66-ad.adkwai.com, REJECT
 DOMAIN, p3-lm.adkwai.com, REJECT
+DOMAIN, credits.bz.mgtv.com, REJECT
+DOMAIN, credits2.bz.mgtv.com, REJECT
+DOMAIN, credits3.bz.mgtv.com, REJECT
+DOMAIN, dflow.bz.mgtv.com, REJECT
+DOMAIN, encounter.bz.mgtv.com, REJECT
+DOMAIN, mob.bz.mgtv.com, REJECT
+DOMAIN, rc-topic-api.bz.mgtv.com, REJECT
+DOMAIN, rprain.bz.mgtv.com, REJECT
+DOMAIN, rprain.log.mgtv.com, REJECT
+DOMAIN-SUFFIX, da.mgtv.com, REJECT
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/dc\.bz\.mgtv\.com\/dynamic\/v\d\/skin\/config\?/i then reject_dict(200)
+request if ${url} ~= /^http:\/\/mobileso\.bz\.mgtv\.com\/spotlight\/search\/v\d\?/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/mobileso\.bz\.mgtv\.com\/mobile\/recommend\/v\d\?/i then reject_dict(200)
+response if ${url} ~= /^https:\/\/me\.bz\.mgtv\.com\/v3\/module\/list\?/i then response.json.jq(".data.list |= map(select(.id | IN(1, 2, 4, 7))) | .data.list |= map(if .moduleType == 2 then .data |= map(select(.moduleType == 11)) elif .moduleType == 4 then .data |= map(select(.moduleType == 14 or .moduleType == 23)) elif .moduleType == 7 then .data |= map(select(.moduleType == 16 and .title != \"音乐广场\")) else . end)")
+response if ${url} ~= /^https?:\/\/dc\d?\.bz\.mgtv\.com\/dynamic\/v\d\/channel\/index\/\w/i then response.json.delete("adInfo")
+response if ${url} ~= /^https?:\/\/dc\d?\.bz\.mgtv\.com\/dynamic\/v\d\/channel\/index\/\w/i then response.json.jq(".data |= map(select(.moduleEntityId != \"10579\" and .moduleEntityId != \"9686\")) | .moduleIDS |= map(select(.moduleEntityId != \"10579\" and .moduleEntityId != \"9686\"))")
+response if ${url} ~= /^https:\/\/comment\.mgtv\.com\/v\d\/comment\/getCommentList\?/i then response.json.jq(".data.list |= map(select(.type == 0))")
 
 [Script]
 http-response ^https?:\/\/mobile\.da\.mgtv\.com\/(json\/app\/bdboot|creative\/list) script-path=https://raw.githubusercontent.com/Yu9191/MgtvAd/main/mgtvad.js, requires-body=true, timeout=20, tag=开屏广告, argument=BOOT={BOOT}&LogLevel={LogLevel}
@@ -62,4 +79,4 @@ http-request ^https?:\/\/mobile\.api\.mgtv\.com\/mgtv-ad-settings script-path=ht
 http-request ^https?:\/\/mobile-stream\.api\.mgtv\.com\/v1\/video\/source script-path=https://raw.githubusercontent.com/Yu9191/MgtvAd/main/mgtvad.js, timeout=20, tag=播放源ticket
 
 [MitM]
-hostname = mobile.da.mgtv.com, mobile.api.mgtv.com, dc.bz.mgtv.com, dc2.bz.mgtv.com, pianku.api.mgtv.com, layer.bz.mgtv.com, floor.bz.mgtv.com, damang.api.mgtv.com, vip.bz.mgtv.com, me.bz.mgtv.com, hb-airender.api.mgtv.com, mobile-thor.api.mgtv.com, recom.api.mgtv.com, hb-boom.api.mgtv.com, mobile-stream.api.mgtv.com
+hostname = mobile.da.mgtv.com, mobile.api.mgtv.com, dc.bz.mgtv.com, dc2.bz.mgtv.com, dc?.bz.mgtv.com, pianku.api.mgtv.com, layer.bz.mgtv.com, floor.bz.mgtv.com, damang.api.mgtv.com, vip.bz.mgtv.com, me.bz.mgtv.com, hb-airender.api.mgtv.com, mobile-thor.api.mgtv.com, recom.api.mgtv.com, hb-boom.api.mgtv.com, mobile-stream.api.mgtv.com, comment.mgtv.com
