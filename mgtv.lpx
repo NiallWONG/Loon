@@ -1,5 +1,5 @@
 #!name=芒果TV去广告（可莉底 + Yu9191 合并 · 去小挂件 · 去我的页AI）
-#!desc=可莉规则与重写为底，注入 Yu9191 开关脚本；首页小挂件请求层置空，我的页 AI 入口剔除，其余按可莉显示
+#!desc=可莉规则与重写为底，注入 Yu9191 开关脚本；首页小挂件请求层置空，我的页 AI 与最近在玩剔除，其余按可莉显示
 #!author=可莉🅥, RuCu6, Yu9191
 #!tag=去广告
 #!system=iOS,iPadOS,macOS
@@ -32,7 +32,6 @@ DOMAIN-SUFFIX, adkwai.com, REJECT
 DOMAIN, hb-airender.api.mgtv.com, REJECT
 
 [Rewrite]
-# ===== 可莉原规则 =====
 request if ${url} ~= /^https:\/\/dc\.bz\.mgtv\.com\/dynamic\/v\d\/skin\/config\?/i then reject_dict(200)
 
 request if ${url} ~= /^https:\/\/dc\.bz\.mgtv\.com\/dynamic\/v\d\/channel\/ads\?/i then reject_dict(200)
@@ -41,27 +40,32 @@ request if ${url} ~= /^http:\/\/mobileso\.bz\.mgtv\.com\/spotlight\/search\/v\d\
 
 request if ${url} ~= /^https:\/\/damang\.api\.mgtv\.com\/station\/album\/red\/dot\?/i then reject_dict(200)
 
-# 首页小挂件（芒果卡浮标）：请求层置空，脚本不介入（去掉了 $ 结尾）
+# 首页小挂件：请求层置空（正则不带 $，兼容带参数 URL）
 request if ${url} ~= /^https:\/\/hb-boom\.api\.mgtv\.com\/release\/pullReleaseInfo/i then reject_dict(200)
 
 request if ${url} ~= /^https:\/\/mobile\.api\.mgtv\.com\/v\d\/mobile\/checkUpdate\?/i then reject_dict(200)
 
 request if ${url} ~= /^https?:\/\/mobileso\.bz\.mgtv\.com\/mobile\/recommend\/v\d\?/i then reject_dict(200)
 
-# 服务端开关归零（含 AI 开关）——必须用 response 阶段
+# 服务端开关归零（含 AI 开关，response 阶段）
 response if ${url} ~= /^https?:\/\/mobile\.api\.(mgtv|hunantv)\.com\/mobile\/config/i then response.json.replace(["data.dc_adConfig", "data.XmsellSwitch", "data.screenshot_share_switch", "data.playerUseHttpDNS", "data.damang_tab", "data.relative_ads", "data.second_floor_guide_switch", "data.progress_bar_ad_switch", "data.XmVideoB", "data.damang_duanju_tab", "data.playview_box_ad_switch", "data.topBarSwitch", "data.VIPSDKB2", "data.aiAppSwitch", "data.aiAgentSwitch", "data.aiPlaySwitch", "data.aiSwitch", "data.aIBotSwitch"], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
-# 我的页 v3：按可莉保留 1/2/4/7，剔除 AI、游戏档位、最近在玩
+# 我的页 v3：可莉排法 + 剔 AI/游戏/最近在玩
 response if ${url} ~= /^https:\/\/me\.bz\.mgtv\.com\/v3\/module\/list/i then response.json.jq(".data.list |= map(select(.id | IN(1, 2, 4, 7))) | .data.list |= map(if .moduleType == 2 then .data |= map(select(.moduleType == 11)) elif .moduleType == 4 then .data |= map(select(.moduleType != 14 and .moduleType != 23 and .moduleType != 16 and (.title? | tostring | test(\"AI|智能|助手|玩\") | not))) elif .moduleType == 7 then .data |= map(select(.moduleType != 16)) else . end)")
+
+response if ${url} ~= /^https:\/\/me\.bz\.mgtv\.com\/v3\/module\/list/i then response.json.jq("walk(if type == \"object\" and ((.title? | tostring) | test(\"最近在玩\")) then null elif type == \"array\" then map(select(. != null)) else . end)")
+
+# 我的页 v4：递归剔除「最近在玩 / 游戏」（关键）
+response if ${url} ~= /^https:\/\/me\.bz\.mgtv\.com\/v4\/module\/list/i then response.json.jq("walk(if type == \"object\" and ((.title? | tostring) | test(\"最近在玩|我的游戏|玩游戏|游戏记录|小游戏\")) then null elif type == \"array\" then map(select(. != null)) else . end)")
 
 # 我的页 v4：可莉原排法 + 剔除 AI/游戏标题
 response if ${url} ~= /^https:\/\/me\.bz\.mgtv\.com\/v4\/module\/list/i then response.json.jq(".data.list |= (map(select(.id != 3 and .id != 7))|map(if .id==2 then .data|=map(select(.id!=65))elif .id==4 then .data|=map(select(.title!=\"追更banner\" and .id!=57 and (.title?|tostring|test(\"AI|智能|助手|玩游戏|游戏|礼包|开黑|对战|玩空间\")|not)))elif .id==5 then .data|=(map(select(.id==9 or .id==13))|map(if .id==9 then .list|=map(select(.id==20 or .id==60 or .id==18 and (.title?|tostring|test(\"AI|智能|助手|玩游戏|游戏\")|not))) else . end))elif .id==6 then .data|=map(select(.id==15)) else . end))")
 
+# 频道页：可莉原两条 + 金刚位递归剔除
 response if ${url} ~= /^https?:\/\/dc\d?\.bz\.mgtv\.com\/dynamic\/v\d\/channel\/index\/\w/i then response.json.delete("adInfo")
 
 response if ${url} ~= /^https?:\/\/dc\d?\.bz\.mgtv\.com\/dynamic\/v\d\/channel\/index\/\w/i then response.json.jq(".data |= map(select(.moduleEntityId != \"10579\" and .moduleEntityId != \"9686\")) | .moduleIDS |= map(select(.moduleEntityId != \"10579\" and .moduleEntityId != \"9686\"))")
 
-# 频道首页金刚位：递归剔除运营推广入口
 response if ${url} ~= /^https?:\/\/dc\d?\.bz\.mgtv\.com\/dynamic\/v\d\/channel\/index\/\w/i then response.json.jq("walk(if type == \"object\" and has(\"title\") and (.title | tostring | test(\"独家未播|剧场|花絮|片单|专区|大赏|活动|福利\")) then null elif type == \"object\" and has(\"jumpUrl\") and (.jumpUrl | tostring | test(\"game|act|topic\")) then null else . end)")
 
 response if ${url} ~= /^https:\/\/mobile-thor\.api\.mgtv\.com\/v\d+\/vod\/info/i then response.json.delete(["data.config.ad", "data.config.vipNav", "data.template.skinList", "data.template.theme"])
